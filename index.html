@@ -38,21 +38,52 @@
 </section>
 <section class="curtain" id="curtain" hidden aria-live="polite"><p class="overline">Your gift is coming...</p><p class="count-copy">Get ready!</p><div class="count" id="count">3</div><button class="skip" id="skip">Reveal now</button></section>
 <section class="reveal" id="reveal" hidden aria-labelledby="artist">
-<div class="music" id="music" hidden><h3>GOOD DAY &mdash; Forrest Frank</h3><p class="play-instruction">If music doesn&apos;t start, tap the &#9654; play button below.</p><div id="music-player"></div><a href="https://www.youtube.com/watch?v=Uc_HxKMKB_E" target="_blank" rel="noopener noreferrer">Listen on YouTube</a></div>
+<div class="music" id="music" hidden><h3>GOOD DAY &mdash; Forrest Frank</h3><p class="play-instruction" id="play-instruction" aria-live="polite">Starting the music&hellip;</p><div id="music-player"></div><a href="https://www.youtube.com/watch?v=Uc_HxKMKB_E" target="_blank" rel="noopener noreferrer">Listen on YouTube</a></div>
 <img id="poster" class="poster" src="poster.png" alt="Merry Christmas! Surprise, Turner Family! We are going to see Forrest Frank, The Jesus Generation World Tour with Phil Wickham and TobyMac, Sunday September 5, 2027 at 7 PM, Albertsons Stadium, Boise, Idaho." hidden><div class="ticket" id="fallback"><div class="tickethead"><p class="holiday">MERRY CHRISTMAS!</p><p class="announce">We're going to see</p><h2 class="artist" id="artist" tabindex="-1">FORREST<br>FRANK</h2><p class="tour">THE JESUS GENERATION WORLD TOUR</p><p class="guests">with Phil Wickham &amp; TobyMac</p></div><div class="stage" aria-hidden="true"><span class="cross"></span></div><div class="details"><p class="date">Sunday, September 5, 2027</p><p class="venue">7:00 PM &middot; Albertsons Stadium<br>Boise, Idaho</p></div><p class="message">A night of faith, music &amp; memories together.</p></div>
 <p class="days" id="days"></p><button class="again" id="again">Replay the reveal</button></section>
 </main>
 <script>
-const intro=document.getElementById('intro'),curtain=document.getElementById('curtain'),reveal=document.getElementById('reveal'),count=document.getElementById('count');let timer=null, audioCtx=null, musicDelay=null;
+const intro=document.getElementById('intro'),curtain=document.getElementById('curtain'),reveal=document.getElementById('reveal'),count=document.getElementById('count');let timer=null, audioCtx=null, player=null, playerReady=false, pendingPlayback=false;
 function unlockSound(){try{const A=window.AudioContext||window.webkitAudioContext;if(A){audioCtx=audioCtx||new A();audioCtx.resume().catch(()=>{})}}catch(e){}}
 function tone(freq,delay,duration,volume=.11){if(!audioCtx)return;const t=audioCtx.currentTime+delay;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="triangle";o.frequency.value=freq;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(volume,t+.025);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+duration+.02)}
 function celebrate(){[523.25,659.25,783.99,1046.50].forEach((f,i)=>tone(f,i*.10,.28,.09));tone(523.25,.40,.65,.06);tone(659.25,.40,.65,.06);tone(783.99,.40,.65,.06)}
-function startMusic(){const music=document.getElementById("music"),container=document.getElementById("music-player");music.hidden=false;const frame=document.createElement("iframe");frame.title="Forrest Frank - GOOD DAY (Official Audio)";frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";frame.src="https://www.youtube-nocookie.com/embed/Uc_HxKMKB_E?autoplay=1&playsinline=1&rel=0";container.replaceChildren(frame)}
-function stopMusic(){clearTimeout(musicDelay);musicDelay=null;document.getElementById("music-player").replaceChildren();document.getElementById("music").hidden=true}
+const instruction=document.getElementById('play-instruction');
+const manualHint="Tap the play button below to hear the song.";
+function preparePlayer(){
+  if(document.getElementById('official-player'))return;
+  const frame=document.createElement('iframe');
+  frame.id='official-player'; frame.title='Forrest Frank - GOOD DAY (Official Audio)';
+  frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  frame.allowFullscreen=true; frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.src='https://www.youtube-nocookie.com/embed/Uc_HxKMKB_E?autoplay=0&playsinline=1&rel=0&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+  document.getElementById('music-player').append(frame);
+}
+window.onYouTubeIframeAPIReady=function(){
+  player=new YT.Player('official-player',{events:{
+    onReady:function(e){playerReady=true;if(pendingPlayback&&!reveal.hidden){try{e.target.playVideo()}catch(err){instruction.textContent=manualHint}}},
+    onStateChange:function(e){if(e.data===YT.PlayerState.PLAYING){instruction.textContent='Enjoy the music!'}else if(e.data===YT.PlayerState.PAUSED&&!reveal.hidden){instruction.textContent=manualHint}},
+    onAutoplayBlocked:function(){if(!reveal.hidden)instruction.textContent=manualHint},
+    onError:function(){if(!reveal.hidden)instruction.textContent='Use the YouTube link below to listen.'}
+  }});
+};
+function startMusic(){
+  document.getElementById('music').hidden=false;
+  instruction.textContent='Starting the music...';
+  pendingPlayback=true;
+  if(playerReady){try{player.playVideo()}catch(e){instruction.textContent=manualHint}}
+  setTimeout(()=>{if(!reveal.hidden&&instruction.textContent==='Starting the music...')instruction.textContent=manualHint},1800);
+}
+function stopMusic(){
+  pendingPlayback=false;
+  if(playerReady){try{player.stopVideo()}catch(e){}}
+  document.getElementById('music').hidden=true;
+}
+preparePlayer();
+const ytApi=document.createElement('script');ytApi.src='https://www.youtube.com/iframe_api';ytApi.async=true;ytApi.onerror=()=>{instruction.textContent=manualHint};document.head.append(ytApi);
 
 function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const colors=['#ffc36f','#f8f0d5','#e4513b','#4fa977'];for(let i=0;i<65;i++){const p=document.createElement('span');p.className='confetti';p.style.setProperty('--x',Math.random()*100+'vw');p.style.setProperty('--color',colors[i%colors.length]);p.style.setProperty('--time',2.4+Math.random()*2.1+'s');p.style.setProperty('--rot',Math.random()*360+'deg');p.style.setProperty('--drift',Math.random()*150-75+'px');p.style.animationDelay=Math.random()*.5+'s';document.body.append(p);setTimeout(()=>p.remove(),5500)}}
-function finish(){if(!reveal.hidden)return;clearInterval(timer);timer=null;intro.hidden=true;curtain.hidden=true;reveal.hidden=false;const days=Math.ceil((new Date('2027-09-05T19:00:00-06:00')-Date.now())/86400000);document.getElementById('days').textContent=days>0?days+' days until the show!':days===0?'Concert day is here!':'';if(!document.getElementById('fallback').hidden)document.getElementById('artist').focus({preventScroll:true});else reveal.setAttribute('aria-label','Surprise! Forrest Frank concert tickets!');document.getElementById('music').hidden=false;confetti();celebrate();musicDelay=setTimeout(startMusic,850)}
-function start(){unlockSound();stopMusic();tone(392,0,.22);intro.hidden=true;reveal.hidden=true;curtain.hidden=false;let n=3;count.textContent=n;timer=setInterval(()=>{n--;if(n<1){finish();return}count.textContent=n;tone(n===2?440:493.88,0,.22);count.style.animation='none';void count.offsetWidth;count.style.animation=''},1000)}
+function finish(){if(!reveal.hidden)return;clearInterval(timer);timer=null;intro.hidden=true;curtain.hidden=true;reveal.hidden=false;const days=Math.ceil((new Date('2027-09-05T19:00:00-06:00')-Date.now())/86400000);document.getElementById('days').textContent=days>0?days+' days until the show!':days===0?'Concert day is here!':'';if(!document.getElementById('fallback').hidden)document.getElementById('artist').focus({preventScroll:true});else reveal.setAttribute('aria-label','Surprise! Forrest Frank concert tickets!');startMusic();confetti()}
+function start(){unlockSound();finish()}
 const poster=document.getElementById('poster');const showPoster=()=>{if(poster.naturalWidth){poster.hidden=false;document.getElementById('fallback').hidden=true}};poster.addEventListener('load',showPoster);showPoster();
 document.getElementById('open').onclick=start;document.getElementById('skip').onclick=finish;document.getElementById('again').onclick=()=>{stopMusic();reveal.hidden=true;curtain.hidden=true;intro.hidden=false;document.getElementById('open').focus()};
 </script></body></html>
